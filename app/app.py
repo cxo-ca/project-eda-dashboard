@@ -98,7 +98,7 @@ if file:
                     file.seek(0)
                     df = pd.read_csv(file, encoding="cp949", encoding_errors="ignore")
                     st.warning("정확한 인코딩 감지 실패 → 일부 문자를 건너뛰어 읽었습니다.")
-    except Exception as e:
+    except Exception as e:  # noqa: BLE001 -- Report arbitrary upload failures in the UI.
         st.error(f"파일 읽기 오류: {e}")
         st.stop()
 
@@ -109,7 +109,7 @@ if df is not None:
     st.subheader("기본 통계")
     try:
         st.write(df.describe(numeric_only=True))
-    except Exception:
+    except (TypeError, ValueError):
         st.info("숫자형 컬럼이 적어 기본 통계를 건너뜁니다.")
 
     numeric = df.select_dtypes("number")
@@ -139,7 +139,7 @@ with colB:
 
 load_btn = st.button("DB 불러오기")
 st.caption(f"Using DB: {db_path}")
-st.caption("DB 파일이 없으면 포트폴리오 시연용 샘플 DB를 자동 생성합니다.")
+st.caption("DB 또는 logs_road 테이블이 없으면 포트폴리오 시연용 가상 데이터를 생성합니다.")
 
 if load_btn:
     try:
@@ -198,7 +198,7 @@ if load_btn:
             c3.metric("평균속도 (km/h)", "-")
             st.info("조회 구간에 해당하는 데이터가 없습니다. (테이블/날짜 범위 확인)")
 
-    except Exception as e:
+    except Exception as e:  # noqa: BLE001 -- Keep database failures visible in the UI.
         st.error(f"DB 로드 오류: {e}")
         st.caption("• 경로가 맞는지 • logs_road 테이블이 있는지 • 컬럼(date/hour/speed) 형식이 맞는지 확인하세요.")
 
@@ -210,12 +210,12 @@ st.divider()
 with st.expander("출처 및 동작 개요 보기"):
     st.markdown(
         """
-- **데이터 출처(도로 소통 속도/혼잡)**: 서울시 교통 공공데이터(T-DATA/TOPIS 계열).
+- **현재 데이터**: 선택한 DB에 직접 적재한 자료를 조회합니다. DB 또는 `logs_road` 테이블이 없으면 가상 샘플을 생성하며, 샘플은 실제 교통 관측값이 아닙니다.
 - **지표 해석**: 속도(km/h)가 **낮을수록** 정체가 심함.
 - **파이프라인**:
-  - ETL 레포(`project-etl-sql`)가 매일 데이터 수집 → `data/raw/road_YYYYMMDD.csv` 저장 → `data/app.db`의 `logs_road`로 누적 적재
+  - ETL 레포(`project-etl-sql`)에서 CSV를 정규화해 `data/app.db`의 `logs_road`로 적재합니다. 서울시 교통 공공데이터(T-DATA/TOPIS 계열) 수집기는 API 주소·키·응답 형식 설정이 필요한 템플릿이며 자동 수집은 기본으로 연결되어 있지 않습니다.
   - 본 대시보드에서 `DB 불러오기`로 최근 n일 **AM(07–09)/PM(17–19)** 평균속도 카드/차트 표시
 - **시연 모드**:
-  - 배포 환경에서 DB 파일이 없으면 샘플 `logs_road` 테이블을 자동 생성해 KPI와 차트를 확인할 수 있습니다.
+  - `DB 불러오기` 시 테이블이 없으면 최근 14일 AM 08시·PM 18시의 가상 속도 28행을 생성합니다. 기존 테이블은 유지하며 샘플 날짜는 자동 갱신하지 않습니다.
 """
     )
